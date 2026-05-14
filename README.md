@@ -1,180 +1,220 @@
-# Document Intelligence Pipeline
+<div align="center">
 
-An end-to-end document AI system for scanned PDFs. Upload invoices, receipts, forms, or contracts to:
+<img src="https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+<img src="https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+<img src="https://img.shields.io/badge/PyTorch-2.12-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" />
+<img src="https://img.shields.io/badge/HuggingFace-Transformers-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black" />
+<img src="https://img.shields.io/badge/Gradio-5.29-FF7C00?style=for-the-badge&logo=gradio&logoColor=white" />
+<img src="https://img.shields.io/badge/LayoutLMv3-Microsoft-0078D4?style=for-the-badge&logo=microsoft&logoColor=white" />
 
-- preserve layout-aware OCR output
-- classify the document type
-- extract key-value pairs
-- answer natural-language questions
-- inspect everything through both API endpoints and a Gradio demo
+<br /><br />
 
-## What This Project Does
+# 📄 Document Intelligence System
 
-This repository turns scanned or text-backed PDF documents into structured machine-readable outputs.
+### An end-to-end AI pipeline that transforms scanned PDFs into structured, queryable intelligence.
 
-Current capabilities:
+Upload invoices, receipts, forms, or contracts — and get back OCR tokens, document classification, key-value extraction, and natural-language Q&A through a unified API or an interactive Gradio demo.
 
-- PDF ingestion and page rendering
-- OCR with bounding boxes and normalized LayoutLM-style coordinates
-- document classification
-- invoice and receipt-style field extraction
-- document question answering
-- unified orchestration endpoint for one-call processing
-- Gradio demo UI for upload, preview, extraction, and Q&A
+<br />
 
-The implementation is designed as a practical MVP first:
+[![License](https://img.shields.io/badge/License-Review%20Before%20Use-yellow?style=flat-square)](./LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.13+-blue?style=flat-square&logo=python)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-teal?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com/)
+[![Tests](https://img.shields.io/badge/Tests-Pytest-green?style=flat-square&logo=pytest)](./tests/)
 
-- broad document classification is modeled after RVL-CDIP
-- extraction is currently strongest for invoice and receipt-style layouts
-- QA defaults to a fast local baseline, with Hugging Face document QA available as an opt-in path
+</div>
 
-## Why It Exists
+---
 
-Many real-world document workflows need more than plain OCR. They need structure:
+## ✨ What This Project Does
 
-- what type of document is this?
-- where is the invoice number?
-- what is the total due?
-- who is the vendor?
-- can a user ask questions without reading the full PDF manually?
+This system turns **scanned or text-backed PDF documents** into structured, machine-readable outputs — in a single API call.
 
-This project packages those capabilities into one developer-friendly system.
+| Capability | Description |
+|---|---|
+| 📥 **PDF Ingestion** | Upload a PDF and render pages to high-DPI images |
+| 🔤 **Layout-Aware OCR** | Extract tokens with bounding boxes and LayoutLM-style normalized coordinates |
+| 🏷️ **Document Classification** | Identify document type (invoice, form, letter, etc.) via LayoutLMv3 |
+| 🔑 **Key-Value Extraction** | Pull structured fields like invoice number, vendor, total, date |
+| 💬 **Document Q&A** | Ask natural-language questions directly over a processed document |
+| 🔄 **Unified Pipeline** | One endpoint → OCR + classification + extraction + optional Q&A |
+| 🖥️ **Gradio Demo UI** | Non-technical interface for upload, preview, extraction, and Q&A |
 
-## Core Features
+---
 
-- **OCR + layout preservation**
-  Uses PyMuPDF page rendering and OCR-aware token storage with word boxes and normalized coordinates.
+## 🏗️ Architecture
 
-- **Document classification**
-  Supports a LayoutLMv3-compatible classification path and a working baseline fallback.
-
-- **Structured extraction**
-  Extracts invoice and receipt-style fields such as invoice number, invoice date, vendor name, tax, and total amount.
-
-- **Document Q&A**
-  Answers natural-language questions over processed documents.
-
-- **Unified pipeline**
-  A single endpoint can ingest a document and return OCR, classification, extraction, and optional QA in one response.
-
-- **Interactive demo**
-  A Gradio app gives a non-technical interface for upload, preview, structured extraction, and follow-up questions.
-
-## Architecture
-
-```text
+```
 PDF Upload
-   |
-   v
-PDF Storage -> Page Rendering -> OCR Tokens + Boxes -> OCR Artifact JSON
-                                                  |-> Classification
-                                                  |-> Extraction
-                                                  |-> Question Answering
-                                                  v
-                                       Unified JSON Response
-                                                  |
-                                                  v
-                                           API + Gradio UI
+    │
+    ▼
+PDF Storage ──► Page Rendering ──► OCR Tokens + Boxes ──► OCR Artifact JSON
+                                              │
+                                              ├──► Classification  (LayoutLMv3 / baseline)
+                                              │
+                                              ├──► Extraction      (invoice/receipt fields)
+                                              │
+                                              └──► Question Answering
+                                                          │
+                                                          ▼
+                                               Unified JSON Response
+                                                          │
+                                                          ▼
+                                              REST API  +  Gradio UI
 ```
 
-## Repository Layout
+---
 
-```text
+## 📂 Repository Layout
+
+```
 .
-├── app/                    # FastAPI app and routes
+├── app/                    # FastAPI application, routes, and middleware
 ├── demo/                   # Gradio demo UI
 ├── data/
-│   ├── raw/                # uploads and evaluation samples
-│   ├── interim/            # rendered page images
-│   └── processed/          # OCR and extraction artifacts
-├── models/checkpoints/     # optional fine-tuned checkpoints
-├── scripts/                # training, benchmarking, evaluation helpers
+│   ├── raw/                # Uploads and evaluation samples
+│   ├── interim/            # Rendered page images
+│   └── processed/          # OCR and extraction artifact JSON
+├── models/
+│   └── checkpoints/        # Optional fine-tuned model checkpoints
+├── scripts/                # Training, benchmarking, and evaluation helpers
 ├── src/
-│   ├── classification/
-│   ├── config/
-│   ├── extraction/
-│   ├── ingestion/
-│   ├── ocr/
-│   ├── pipeline/
-│   ├── preprocessing/
-│   ├── qa/
-│   ├── schemas/
-│   └── utils/
-└── tests/
+│   ├── classification/     # LayoutLMv3 classification service
+│   ├── config/             # Pydantic settings and environment loading
+│   ├── extraction/         # Key-value extraction service
+│   ├── ingestion/          # PDF upload and storage
+│   ├── ocr/                # PyMuPDF rendering + pytesseract OCR
+│   ├── pipeline/           # Unified orchestration layer
+│   ├── preprocessing/      # LayoutLMv3 token/box preprocessing
+│   ├── qa/                 # Document question-answering service
+│   ├── schemas/            # Pydantic response models
+│   └── utils/              # Logging, error handling
+└── tests/                  # Pytest API and pipeline tests
 ```
 
-## Tech Stack
+---
 
-- Python
-- FastAPI
-- Gradio
-- PyTorch
-- Hugging Face `transformers`
-- Hugging Face `datasets`
-- PyMuPDF
-- Tesseract via `pytesseract`
+## 🛠️ Tech Stack
 
-## Models and Datasets Used
+<div align="center">
+
+| Layer | Technology |
+|---|---|
+| **API Framework** | ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) |
+| **ML Framework** | ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white) |
+| **Transformers** | ![HuggingFace](https://img.shields.io/badge/🤗%20Transformers-FFD21E?logoColor=black) |
+| **PDF Processing** | ![PyMuPDF](https://img.shields.io/badge/PyMuPDF-009900?logoColor=white) |
+| **OCR Engine** | ![Tesseract](https://img.shields.io/badge/Tesseract-4285F4?logo=google&logoColor=white) |
+| **Demo UI** | ![Gradio](https://img.shields.io/badge/Gradio-FF7C00?logoColor=white) |
+| **Data Validation** | ![Pydantic](https://img.shields.io/badge/Pydantic-E92063?logo=pydantic&logoColor=white) |
+| **Testing** | ![Pytest](https://img.shields.io/badge/Pytest-0A9EDC?logo=pytest&logoColor=white) |
+| **Language** | ![Python](https://img.shields.io/badge/Python%203.13-3776AB?logo=python&logoColor=white) |
+
+</div>
+
+---
+
+## 🤖 Models & Datasets
 
 ### Models
 
-- [`microsoft/layoutlmv3-base`](https://huggingface.co/microsoft/layoutlmv3-base)
-  Used as the LayoutLMv3-compatible backbone for document classification and future extraction work.
-
-- [`impira/layoutlm-document-qa`](https://huggingface.co/impira/layoutlm-document-qa)
-  Used for the optional document question-answering path.
+| Model | Source | Usage |
+|---|---|---|
+| `microsoft/layoutlmv3-base` | [🤗 Hugging Face](https://huggingface.co/microsoft/layoutlmv3-base) | Document classification backbone |
+| `impira/layoutlm-document-qa` | [🤗 Hugging Face](https://huggingface.co/impira/layoutlm-document-qa) | Document question-answering path |
 
 ### Datasets
 
-- [`aharley/rvl_cdip`](https://huggingface.co/datasets/aharley/rvl_cdip)
-  Used as the target label space and training direction for document classification.
+| Dataset | Source | Usage |
+|---|---|---|
+| `aharley/rvl_cdip` | [🤗 Hugging Face](https://huggingface.co/datasets/aharley/rvl_cdip) | 16-class document classification label space |
+| `naver-clova-ix/cord-v2` | [🤗 Hugging Face](https://huggingface.co/datasets/naver-clova-ix/cord-v2) | Extraction reference for receipt/invoice fields |
 
-- [`naver-clova-ix/cord-v2`](https://huggingface.co/datasets/naver-clova-ix/cord-v2)
-  Used as the extraction reference dataset for receipt and invoice-style structured fields.
+---
 
-## Source References
+## 🚀 Local Setup
 
-Primary references used while building this project:
+> **Requirement:** Python `3.13+` validated on macOS.
 
-- Hugging Face model card: [`microsoft/layoutlmv3-base`](https://huggingface.co/microsoft/layoutlmv3-base)
-- Hugging Face model card: [`impira/layoutlm-document-qa`](https://huggingface.co/impira/layoutlm-document-qa)
-- Hugging Face dataset card: [`aharley/rvl_cdip`](https://huggingface.co/datasets/aharley/rvl_cdip)
-- Hugging Face dataset card: [`naver-clova-ix/cord-v2`](https://huggingface.co/datasets/naver-clova-ix/cord-v2)
-- Hugging Face Transformers docs: [Document Question Answering](https://huggingface.co/docs/transformers/tasks/document_question_answering)
-- FastAPI docs: [Handling Errors](https://fastapi.tiangolo.com/tutorial/handling-errors/)
-- FastAPI docs: [Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
-- Gradio docs: [Blocks](https://www.gradio.app/docs/gradio/blocks)
-- PyMuPDF docs: [OCR and text extraction recipes](https://pymupdf.qubitpi.org/en/latest/recipes-ocr.html)
-- PyMuPDF docs: [The Basics](https://pymupdf.readthedocs.io/en/latest/the-basics.html)
+```bash
+# 1. Create and activate a virtual environment
+/opt/homebrew/bin/python3.13 -m venv .venv
+source .venv/bin/activate
 
-## Current API
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Configure environment
+cp .env.example .env
+```
+
+**Run the API server:**
+```bash
+source .venv/bin/activate
+uvicorn app.main:app --reload
+```
+
+**Run the Gradio demo UI:**
+```bash
+source .venv/bin/activate
+python demo/app.py
+```
+
+---
+
+## ⚙️ Configuration
+
+All configuration is managed via environment variables. See [`.env.example`](.env.example) for the full reference.
+
+| Variable | Description |
+|---|---|
+| `OCR_DPI` | Resolution for page rendering (default: `144`) |
+| `CLASSIFIER_MODEL_ID` | HuggingFace model ID for classification |
+| `CLASSIFIER_CHECKPOINT_DIR` | Path to fine-tuned classification checkpoint |
+| `EXTRACTOR_MODEL_ID` | HuggingFace model ID for extraction |
+| `EXTRACTOR_CHECKPOINT_DIR` | Path to fine-tuned extraction checkpoint |
+| `QA_MODEL_ID` | HuggingFace model ID for document Q&A |
+| `QA_MAX_PAGES` | Maximum pages to process for Q&A |
+| `QA_USE_HF_MODEL` | Set `true` to enable the HF Q&A model path |
+
+---
+
+## 🌐 API Reference
+
+Base URL: `http://localhost:8000/api/v1`
 
 ### Health
+```
+GET  /health
+```
 
-- `GET /api/v1/health`
-
-### OCR / ingestion
-
-- `POST /api/v1/documents/upload`
+### Document Ingestion & OCR
+```
+POST /documents/upload
+```
 
 ### Classification
+```
+POST /documents/{document_id}/classify
+```
 
-- `POST /api/v1/documents/{document_id}/classify`
+### Key-Value Extraction
+```
+POST /documents/{document_id}/extract
+```
 
-### Extraction
+### Question Answering
+```
+POST /documents/{document_id}/ask
+```
 
-- `POST /api/v1/documents/{document_id}/extract`
+### Unified Pipeline (one-call processing)
+```
+POST /documents/process
+POST /documents/{document_id}/process
+```
 
-### Question answering
-
-- `POST /api/v1/documents/{document_id}/ask`
-
-### Unified pipeline
-
-- `POST /api/v1/documents/process`
-- `POST /api/v1/documents/{document_id}/process`
-
-## Example Unified Response
+### Example Unified Response
 
 ```json
 {
@@ -206,136 +246,109 @@ Primary references used while building this project:
 }
 ```
 
-## Local Setup
+---
 
-This project is currently validated on Python `3.13`.
+## 🖥️ Gradio Demo
 
-```bash
-/opt/homebrew/bin/python3.13 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
+The interactive demo at [`demo/app.py`](demo/app.py) provides:
 
-Run the API:
+- 📤 **PDF upload** — drag-and-drop interface
+- 🖼️ **Page preview** — rendered page images
+- 🔑 **Structured extraction** — JSON inspection panel
+- 💬 **Follow-up Q&A** — natural-language questions over the processed document
 
-```bash
-source .venv/bin/activate
-uvicorn app.main:app --reload
-```
+The demo is backed by **the same orchestration layer** as the REST API — no separate logic.
 
-Run the demo UI:
+---
 
-```bash
-source .venv/bin/activate
-python demo/app.py
-```
+## 🧪 Testing & Evaluation
 
-## Configuration
-
-Environment variables are documented in [.env.example](.env.example).
-
-Important ones:
-
-- `OCR_DPI`
-- `CLASSIFIER_MODEL_ID`
-- `CLASSIFIER_CHECKPOINT_DIR`
-- `EXTRACTOR_MODEL_ID`
-- `EXTRACTOR_CHECKPOINT_DIR`
-- `QA_MODEL_ID`
-- `QA_MAX_PAGES`
-- `QA_USE_HF_MODEL`
-
-## Demo UI
-
-The Gradio demo in [demo/app.py](demo/app.py) supports:
-
-- PDF upload
-- full pipeline processing
-- rendered page preview
-- structured JSON inspection
-- follow-up Q&A against the processed document
-
-The UI is backed by the same orchestration layer as the API.
-
-## Evaluation and Hardening
-
-Phase 8 added the operational pieces needed to move beyond a prototype:
-
-- request logging middleware
-- normalized validation and internal error responses
-- response timing via `X-Process-Time-MS`
-- benchmark script
-- local evaluation script
-- sample evaluation-set layout under `data/raw/samples/`
-
-### Benchmark
-
-Benchmark a single PDF:
-
-```bash
-source .venv/bin/activate
-python scripts/benchmark_pipeline.py path/to/document.pdf --runs 3 --question "What is the total due?"
-```
-
-### Evaluate Local Samples
-
-Create sample folders as documented in [data/raw/samples/README.md](data/raw/samples/README.md), then run:
-
-```bash
-source .venv/bin/activate
-python scripts/evaluate_pipeline.py --samples-dir data/raw/samples
-```
-
-### Tests
-
+### Run Tests
 ```bash
 source .venv/bin/activate
 pytest
 ```
 
-Current status:
+Current coverage:
+- ✅ All API routes verified
+- ✅ Unified pipeline verified end-to-end
+- ✅ Gradio demo import and callback path smoke-tested
 
-- API routes verified with automated tests
-- unified pipeline verified
-- Gradio demo import and callback path smoke-tested
+### Benchmark a Single PDF
+```bash
+source .venv/bin/activate
+python scripts/benchmark_pipeline.py path/to/document.pdf \
+    --runs 3 \
+    --question "What is the total due?"
+```
 
-## Design Notes
+### Evaluate Against Local Samples
+Set up sample folders as documented in [`data/raw/samples/README.md`](data/raw/samples/README.md), then:
+```bash
+source .venv/bin/activate
+python scripts/evaluate_pipeline.py --samples-dir data/raw/samples
+```
 
-- OCR is the foundation of the whole system. Classification, extraction, and QA all depend on reliable word boxes.
-- The current extraction layer is intentionally optimized for invoice and receipt-like layouts.
-- LayoutLMv3 and document QA model integration paths are present, but some production-grade model use remains opt-in or checkpoint-dependent.
-- Multi-page aggregation works, but the project still behaves most strongly on shorter invoice-like documents.
+---
 
-## Limitations
+## 💡 Design Notes
 
-- Contracts and generic forms are not yet deeply supervised for extraction.
-- The default QA path favors responsiveness over maximum model quality by using a baseline first.
-- Fine-tuned checkpoints for classification and extraction are optional and not bundled in the repository.
-- Accuracy on noisy, skewed, or very low-resolution scans will vary with OCR quality.
+- **OCR is the foundation.** Classification, extraction, and Q&A all depend on reliable word boxes and accurate page rendering. Improving OCR quality directly improves every downstream module.
+- **Extraction is currently invoice/receipt-optimized.** Generic forms and contracts are not yet deeply supervised.
+- **LayoutLMv3 paths are checkpoint-dependent.** The integration is present and fully wired; production-grade accuracy requires fine-tuned checkpoints (not bundled).
+- **QA defaults to fast baseline.** The HuggingFace document QA model is available as an opt-in via `QA_USE_HF_MODEL=true`.
+- **Multi-page support works**, but performance is strongest on shorter, invoice-style documents.
 
-## Roadmap
+---
 
-- stronger extraction training on `cord-v2`-style supervision
-- better contract and form extraction coverage
-- richer QA span grounding back to page regions
-- deployment packaging and environment profiles
-- sample evaluation corpus with reproducible metrics
+## ⚠️ Current Limitations
 
-## Verification Snapshot
+| Area | Limitation |
+|---|---|
+| **Extraction scope** | Contracts and generic forms lack deep supervised training |
+| **QA accuracy** | Default path favors response speed over maximum model quality |
+| **Checkpoints** | Fine-tuned classification/extraction checkpoints are not bundled |
+| **Noisy scans** | Accuracy degrades on skewed, low-resolution, or noisy input |
 
-At the current state of the repository:
+---
 
-- `pytest` passes
-- the unified pipeline returns OCR, classification, extraction, and QA together
-- the Gradio app builds and runs against the same backend logic
+## 🗺️ Roadmap
 
-## License and Usage
+- [ ] Stronger extraction training on `cord-v2`-style supervision
+- [ ] Improved contract and generic form coverage
+- [ ] Rich Q&A span grounding back to page regions
+- [ ] Deployment packaging and environment profiles
+- [ ] Reproducible evaluation corpus with published metrics
 
-Before distributing a production version, review the licenses and usage terms of:
+---
 
-- the Hugging Face models and datasets above
-- Tesseract language data
-- any additional checkpoints or sample documents you add
+## 📚 References
 
-This is especially important if you plan to commercialize the project or bundle trained checkpoints.
+- [LayoutLMv3 — Hugging Face Model Card](https://huggingface.co/microsoft/layoutlmv3-base)
+- [impira/layoutlm-document-qa — Hugging Face Model Card](https://huggingface.co/impira/layoutlm-document-qa)
+- [RVL-CDIP Dataset Card](https://huggingface.co/datasets/aharley/rvl_cdip)
+- [CORD-v2 Dataset Card](https://huggingface.co/datasets/naver-clova-ix/cord-v2)
+- [HuggingFace Transformers — Document Question Answering](https://huggingface.co/docs/transformers/tasks/document_question_answering)
+- [FastAPI Docs — Error Handling](https://fastapi.tiangolo.com/tutorial/handling-errors/)
+- [FastAPI Docs — Middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
+- [Gradio Docs — Blocks](https://www.gradio.app/docs/gradio/blocks)
+- [PyMuPDF Docs — OCR & Text Extraction](https://pymupdf.qubitpi.org/en/latest/recipes-ocr.html)
+
+---
+
+## 📜 License & Usage
+
+> **Important:** Before distributing a production version, review the licenses and usage terms of all dependencies, including:
+> - Hugging Face models and datasets listed above
+> - Tesseract language data
+> - Any additional fine-tuned checkpoints or sample documents you bundle
+
+This is especially relevant if you plan to **commercialize the project** or redistribute trained checkpoints.
+
+---
+
+<div align="center">
+
+Made with ❤️ using **LayoutLMv3**, **FastAPI**, and **PyMuPDF**
+
+</div>
