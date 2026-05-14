@@ -1,9 +1,14 @@
 import json
 import tempfile
+import sys
 from pathlib import Path
 import asyncio
 
 import gradio as gr
+
+# Ensure the root directory is in sys.path so 'src' can be imported
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
 from src.pipeline.service import DocumentPipeline
 
 pipeline = DocumentPipeline()
