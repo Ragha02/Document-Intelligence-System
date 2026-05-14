@@ -1,129 +1,114 @@
-from __future__ import annotations
-
 import json
 import tempfile
 from pathlib import Path
+import asyncio
 
 import gradio as gr
-
 from src.pipeline.service import DocumentPipeline
 
 pipeline = DocumentPipeline()
 
 DEMO_CSS = """
-:root {
-  --paper: #f5efe2;
-  --ink: #1d1b19;
-  --accent: #9b3d2e;
-  --accent-soft: #dfc3a4;
-  --panel: rgba(255, 252, 246, 0.88);
-  --line: rgba(29, 27, 25, 0.1);
-}
-
+/* Font and container styling */
 .gradio-container {
-  background:
-    radial-gradient(circle at top left, rgba(155, 61, 46, 0.14), transparent 30%),
-    radial-gradient(circle at bottom right, rgba(116, 140, 171, 0.12), transparent 25%),
-    linear-gradient(180deg, #f7f1e7 0%, #efe4d1 100%);
-  color: var(--ink);
-  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+    background: #f8fafc !important;
 }
 
-#hero-card,
-#result-card,
-#qa-card,
-#preview-card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  box-shadow: 0 18px 60px rgba(61, 43, 31, 0.08);
+/* Sleek Panel styling */
+.glass-panel {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
+    padding: 24px !important;
+    transition: box-shadow 0.3s ease;
+}
+.glass-panel:hover {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08) !important;
 }
 
-#run-btn {
-  background: linear-gradient(135deg, #9b3d2e 0%, #bf5b3d 100%);
-  border: none;
+/* Primary buttons with sleek styling */
+.run-button {
+    background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
+    transition: all 0.2s ease !important;
+}
+.run-button:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35) !important;
+}
+
+/* Headers */
+.main-header {
+    margin-bottom: 1.5rem !important;
+}
+.main-header h1 {
+    font-size: 2.2rem !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    margin-bottom: 0.25rem !important;
+}
+.main-header p {
+    color: #64748b !important;
+    font-size: 1.1rem !important;
+    margin-top: 0 !important;
+}
+
+/* Markdown results formatting */
+.result-block {
+    background: #f1f5f9 !important;
+    border-radius: 12px !important;
+    padding: 16px !important;
+    border: 1px solid #e2e8f0 !important;
+    margin-top: 1rem !important;
+}
+.result-block h3 {
+    margin-top: 0 !important;
+    color: #1e293b !important;
 }
 """
-
 
 def _result_markdown(result: dict) -> str:
     document = result["document"]
     classification = result["classification"]
     extraction = result["extraction"]
 
-    lines = [
-        "## Document Summary",
-        f"**Filename:** `{document['filename']}`",
-        f"**Pages:** `{document['page_count']}`",
-        f"**OCR engine:** `{document['ocr_engine']}`",
-        f"**Predicted type:** `{classification['label']}` ({classification['confidence']:.2f})",
-        "",
-        "## Extracted Fields",
-    ]
+    md = f"""### 📊 Document Summary
+- **Filename:** `{document['filename']}`
+- **Pages:** `{document['page_count']}`
+- **Type:** `{classification['label'].upper()}` *(Conf: {classification['confidence']:.2f})*
 
+### 📋 Extracted Fields
+"""
     if extraction["fields"]:
         for field in extraction["fields"]:
-            lines.append(
-                f"- **{field['name']}**: `{field['value']}` ({field['confidence']:.2f})"
-            )
+            md += f"- **{field['name']}**: `{field['value']}` *(Conf: {field['confidence']:.2f})*\n"
     else:
-        lines.append("- No structured fields found.")
+        md += "*- No structured fields found.*\n"
 
-    return "\n".join(lines)
-
+    return md
 
 def _qa_markdown(result: dict) -> str:
     qa = result.get("qa")
     if not qa:
-        return "Ask a question after processing a document to see an answer here."
+        return "*(No question asked yet. Use the input below to ask something about the document.)*"
 
     answer = qa["answer"]
-    return "\n".join(
-        [
-            "## Question Answering",
-            f"**Question:** {qa['question']}",
-            f"**Answer:** `{answer['answer']}`",
-            f"**Engine:** `{qa['engine']}`",
-            f"**Confidence:** `{answer['confidence']:.2f}`",
-        ]
-    )
+    return f"""**Question:** {qa['question']}
 
+**Answer:** `{answer['answer']}` *(Confidence: {answer['confidence']:.2f})*
+"""
 
 def _preview_images(result: dict) -> list[str]:
     return [page["image_path"] for page in result["document"]["pages"]]
 
-
-def _process_document(file_path: str, question: str) -> tuple[str, str, str, list[str], str]:
-    if not file_path:
-        raise gr.Error("Upload a PDF first.")
-
-    with Path(file_path).open("rb") as handle:
-        upload_file = gradio_uploadfile_from_path(handle, file_path)
-        unified = run_pipeline_sync(upload_file, question or None)
-
-    result = unified.model_dump(mode="json")
-    return (
-        _result_markdown(result),
-        json.dumps(result["extraction"]["key_values"], indent=2),
-        _qa_markdown(result),
-        _preview_images(result),
-        result["document"]["document_id"],
-    )
-
-
-def _ask_existing_question(document_id: str, question: str) -> str:
-    if not document_id:
-        raise gr.Error("Process a PDF before asking a follow-up question.")
-    if not question.strip():
-        raise gr.Error("Enter a question first.")
-
-    unified = pipeline.run_existing(document_id=document_id, question=question)
-    return _qa_markdown(unified.model_dump(mode="json"))
-
-
 def gradio_uploadfile_from_path(handle, file_path: str):
     from starlette.datastructures import UploadFile
-
     temp_copy = tempfile.SpooledTemporaryFile()
     temp_copy.write(handle.read())
     temp_copy.seek(0)
@@ -133,69 +118,108 @@ def gradio_uploadfile_from_path(handle, file_path: str):
         headers={"content-type": "application/pdf"},
     )
 
-
 def run_pipeline_sync(upload_file, question: str | None):
-    import asyncio
-
     return asyncio.run(pipeline.ingest_and_run(upload_file, question=question))
 
+def _process_document(file_path: str, question: str) -> tuple[str, str, str, list[str], str]:
+    if not file_path:
+        raise gr.Error("Please upload a PDF first.")
+
+    with Path(file_path).open("rb") as handle:
+        upload_file = gradio_uploadfile_from_path(handle, file_path)
+        unified = run_pipeline_sync(upload_file, question or None)
+
+    result = unified.model_dump(mode="json")
+    
+    return (
+        _result_markdown(result),
+        json.dumps(result["extraction"]["key_values"], indent=2),
+        _qa_markdown(result),
+        _preview_images(result),
+        result["document"]["document_id"],
+    )
+
+def _ask_existing_question(document_id: str, question: str) -> str:
+    if not document_id:
+        raise gr.Error("Please process a document first.")
+    if not question.strip():
+        raise gr.Error("Please enter a question.")
+
+    unified = pipeline.run_existing(document_id=document_id, question=question)
+    return _qa_markdown(unified.model_dump(mode="json"))
 
 def build_demo() -> gr.Blocks:
-    with gr.Blocks(css=DEMO_CSS, title="Document Intelligence Demo") as demo:
+    theme = gr.themes.Soft(
+        primary_hue="blue",
+        neutral_hue="slate",
+        font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"]
+    )
+
+    with gr.Blocks(theme=theme, css=DEMO_CSS, title="Document Intelligence Studio") as demo:
         document_state = gr.State("")
-        gr.Markdown(
-            """
-            # Document Intelligence Studio
-            Upload a scanned PDF, inspect the OCR-aware classification and field extraction, and ask a document question in one workspace.
-            """,
-            elem_id="hero-card",
-        )
+
+        with gr.Column(elem_classes="main-header"):
+            gr.Markdown("# 📄 Document Intelligence Studio")
+            gr.Markdown("Upload a scanned PDF to extract structured data, classify the document, and ask natural language questions.")
 
         with gr.Row():
+            # Left Panel - Upload and Controls
             with gr.Column(scale=4):
-                with gr.Group(elem_id="hero-card"):
+                with gr.Group(elem_classes="glass-panel"):
                     file_input = gr.File(
-                        label="Upload PDF",
+                        label="Upload Document",
                         file_types=[".pdf"],
                         type="filepath",
+                        elem_id="file-upload"
                     )
-                    question_input = gr.Textbox(
-                        label="Optional Question",
-                        placeholder="What is the total due?",
-                        lines=2,
+                    
+                    initial_question = gr.Textbox(
+                        label="Initial Question (Optional)",
+                        placeholder="e.g., What is the total amount due?",
+                        lines=1
                     )
-                    run_button = gr.Button("Process Document", variant="primary", elem_id="run-btn")
+                    
+                    run_button = gr.Button("Analyze Document", elem_classes="run-button")
+                
+                with gr.Group(elem_classes="glass-panel"):
+                    summary_output = gr.Markdown("### 📊 Document Summary\n*Upload a document to see the analysis.*", elem_classes="result-block")
 
-                with gr.Group(elem_id="qa-card"):
-                    ask_input = gr.Textbox(
-                        label="Follow-up Question",
-                        placeholder="Ask a second question using the processed document",
-                        lines=2,
-                    )
-                    ask_button = gr.Button("Ask Question", variant="secondary")
-
-            with gr.Column(scale=6):
-                with gr.Tab("Summary"):
-                    summary_output = gr.Markdown(elem_id="result-card")
-                with gr.Tab("Key Values"):
-                    key_values_output = gr.Code(
-                        label="Structured JSON",
-                        language="json",
-                        interactive=False,
-                    )
-                with gr.Tab("Preview"):
-                    preview_output = gr.Gallery(
-                        label="Rendered Pages",
-                        columns=2,
-                        height=480,
-                        elem_id="preview-card",
-                    )
-                with gr.Tab("Q&A"):
-                    qa_output = gr.Markdown(elem_id="qa-card")
+            # Right Panel - Tabs for Deep Dive
+            with gr.Column(scale=8):
+                with gr.Tabs(elem_classes="glass-panel"):
+                    with gr.Tab("🔠 Extracted JSON"):
+                        key_values_output = gr.Code(
+                            label="Structured Key-Value Pairs",
+                            language="json",
+                            interactive=False
+                        )
+                    
+                    with gr.Tab("💬 Document Q&A"):
+                        with gr.Group(elem_classes="result-block"):
+                            qa_output = gr.Markdown("*(No question asked yet)*")
+                        
+                        gr.Markdown("---")
+                        
+                        with gr.Row():
+                            ask_input = gr.Textbox(
+                                placeholder="Ask a follow-up question about the processed document...",
+                                lines=1,
+                                scale=4,
+                                show_label=False
+                            )
+                            ask_button = gr.Button("Ask", elem_classes="run-button", scale=1)
+                            
+                    with gr.Tab("👁️ Page Preview"):
+                        preview_output = gr.Gallery(
+                            label="Rendered Pages",
+                            columns=2,
+                            height=600,
+                            object_fit="contain"
+                        )
 
         run_button.click(
             fn=_process_document,
-            inputs=[file_input, question_input],
+            inputs=[file_input, initial_question],
             outputs=[summary_output, key_values_output, qa_output, preview_output, document_state],
             show_progress="full",
         )
@@ -207,7 +231,6 @@ def build_demo() -> gr.Blocks:
         )
 
     return demo
-
 
 if __name__ == "__main__":
     build_demo().launch()
